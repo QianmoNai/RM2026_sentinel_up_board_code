@@ -11,8 +11,8 @@
 /* 对于双发射机构的机器人,将下面的数据封装成结构体即可,生成两份shoot应用实例 */
 static DJIMotorInstance *friction_l; // 左摩擦轮
 static DJIMotorInstance *friction_r; // 右摩擦轮
-static DJIMotorInstance *loader;     // 拨盘电机
-DMMotorInstance *dmmotor_loader;
+static DJIMotorInstance *loader;     
+DMMotorInstance *dmmotor_loader;   // 拨盘电机
 
 static Publisher_t *shoot_pub;
 static Shoot_Ctrl_Cmd_s shoot_cmd_recv; // 来自gimbal_cmd的发射控制信息
@@ -26,7 +26,7 @@ static float loader_current_forward = 0;
 static float hibernate_time = 0, dead_time = 0;
 static float load_angle_set = 0;
 
-float shootData[2]= {0};
+//float shootData[2]= {0};
 float L_speed = 0, R_speed= 0;
 int count1 =0;
 void ShootInit()
@@ -160,7 +160,9 @@ void ShootInit()
 
 /* 机器人发射机构控制核心任务 */
 int count=0;
-float angle=0.0f;
+double angle=0.0f;
+int turn_tranlastion_count=0;
+uint8_t turn_tranlastion_flag=0;//0:不能反转 1:可以反转
 
 void ShootTask()
 {   
@@ -184,18 +186,33 @@ void ShootTask()
         DJIMotorEnable(friction_r);
         if(shoot_cmd_recv.load_mode==LOAD_1_BULLET)
         {
-            if(count==shoot_cmd_recv.shoot_rate)
+            //保护电机
+            if(dmmotor_loader->measure.torque>5 && turn_tranlastion_flag)
             {
-                angle+=2.0944;
-                if (angle>12.5664)
-                {angle-=25.1328;}
-                DMMotorSetRef(dmmotor_loader, angle);
-                // count=0;angle+=2.110746f;
+                angle-=2.0944f;
+                if (angle>12.6)
+                {angle-=25.1328f;}
+                else if(angle<-12.6)
+                {angle+=25.1328f;}
+                turn_tranlastion_count++;
+                turn_tranlastion_flag=0;
+            }
+            if(count%(int)(shoot_cmd_recv.shoot_rate)==0)
+            {
+                angle+=2.0944f;
+                if (angle>12.6)
+                {angle-=25.1328f;}
+                else if(angle<-12.6)
+                {angle+=25.1328f;}
+                turn_tranlastion_flag=1;
+                count=0;
                 // if(angle>=5)
                 // {  
                 //     angle=2.110746f;
                 // }
             }
+            
+            DMMotorSetRef(dmmotor_loader, angle);
             count++;
         }
         else if(shoot_cmd_recv.load_mode==LOAD_STOP)
@@ -210,6 +227,7 @@ void ShootTask()
     
         if (shoot_cmd_recv.friction_mode == FRICTION_ON)
         {
+            DMMotorEnable(dmmotor_loader);
             //根据收到的弹速设置设定摩擦轮电机参考值,需实测后填入
             switch (shoot_cmd_recv.bullet_speed)
             {
@@ -228,17 +246,18 @@ void ShootTask()
             default: // 当前为了调试设定的默认值40000,因为还没有加入裁判系统无法读取弹速.
                  // DJIMotorSetRef(friction_l, 26800);
                  // DJIMotorSetRef(friction_r, 26800);
-                DJIMotorSetRef(friction_l, 40000);
-                DJIMotorSetRef(friction_r, 40000);
+                DJIMotorSetRef(friction_l, 50000);
+                DJIMotorSetRef(friction_r, 50000);
                 break;
             }
-            DJIMotorSetRef(friction_l, 15000);
-            DJIMotorSetRef(friction_r, 15000);
+            DJIMotorSetRef(friction_l, 60000);
+            DJIMotorSetRef(friction_r, 60000);
         }
         else // 关闭摩擦轮/
         {
             DJIMotorSetRef(friction_l, 0);
             DJIMotorSetRef(friction_r, 0);
+            DMMotorStop(dmmotor_loader);
         }
     // 如果上一次触发单发或3发指令的时间加上不应期仍然大于当前时间(尚未休眠完毕),直接返回即可
     // 单发模式主要提供给能量机关激活使用(以及英雄的射击大部分处于单发)
@@ -315,7 +334,10 @@ void ShootTask()
     PubPushMessage(shoot_pub, (void *)&shoot_feedback_data);
     }
     L_speed =friction_l->measure.speed_aps , R_speed = friction_r->measure.speed_aps;
-    shootData[0] = -L_speed;
-    shootData[1] = R_speed;
-    vofa_justfloat_output(shootData, 2, &huart10);
+    // shootData[0] = -L_speed;
+    // shootData[1] = R_speed;
+    // shootData[0] = dmmotor_loader->measure.torque;
+    // shootData[1] = angle;
+    // vofa_justfloat_output(shootData, 2, &huart10);
+    
 }
