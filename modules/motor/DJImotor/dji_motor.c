@@ -3,11 +3,17 @@
 #include "bsp_dwt.h"
 #include "bsp_log.h"
 
+//用于yaw1超限位后补偿速度给yaw2
+float yaw1_aim_speed=0.0f;
+
+static uint8_t yaw1_motor_id = 0;
+static uint8_t pitch_motor_id = 1;
+
+float err_feedback_yaw1_to_yaw2;//小yaw超限，小yaw给大yaw的前馈
+
 static uint8_t idx = 0; // register idx,是该文件的全局电机索引,在注册时使用
 /* DJI电机的实例,此处仅保存指针,内存的分配将通过电机实例初始化时通过malloc()进行 */
 static DJIMotorInstance *dji_motor_instance[DJI_MOTOR_CNT] = {NULL}; // 会在control任务中遍历该指针数组进行pid计算
-
-int a;
 
 #ifdef FDCAN
 static CANInstance sender_assignment[9] = {
@@ -21,7 +27,6 @@ static CANInstance sender_assignment[9] = {
     [7] = {.can_handle = &hfdcan3, .txconf.Identifier = 0x200, .txconf.IdType = FDCAN_STANDARD_ID, .txconf.TxFrameType = FDCAN_DATA_FRAME, .txconf.DataLength = FDCAN_DLC_BYTES_8, .txconf.FDFormat = FDCAN_CLASSIC_CAN,.txconf.BitRateSwitch = FDCAN_BRS_OFF, .tx_buff = {0}},
     [8] = {.can_handle = &hfdcan3, .txconf.Identifier = 0x2ff, .txconf.IdType = FDCAN_STANDARD_ID, .txconf.TxFrameType = FDCAN_DATA_FRAME, .txconf.DataLength = FDCAN_DLC_BYTES_8, .txconf.FDFormat = FDCAN_CLASSIC_CAN,.txconf.BitRateSwitch = FDCAN_BRS_OFF, .tx_buff = {0}},
 };
-
 #else
 
 /**
@@ -270,7 +275,25 @@ void DJIMotorSetRef(DJIMotorInstance *motor, float ref)
 
 int16_t value;
 
+float measure_speed;
+float measure_ref;
+
 // 为所有电机实例计算三环PID,发送控制报文
+
+static uint8_t measure_motor_id = 0;
+typedef struct
+{
+    float measure_angle_aim_value;
+    float measure_angle_now_value;
+    float measure_angle_out_value;
+    float measure_speed_aim_value;
+    float measure_speed_now_value;
+    float measure_speed_out_value;
+    float measure_final_out_value;
+} measure_data_s;
+
+measure_data_s measure_data;
+
 void DJIMotorControl()
 {
     // 直接保存一次指针引用从而减小访存的开销,同样可以提高可读性
@@ -301,8 +324,23 @@ void DJIMotorControl()
                 pid_measure = *motor_controller->other_angle_feedback_ptr;
             else
                 pid_measure = measure->total_angle; // MOTOR_FEED,对total angle闭环,防止在边界处出现突跃
+            
+            if(i==measure_motor_id)
+            {
+                measure_data.measure_angle_aim_value=pid_ref;
+                measure_data.measure_angle_now_value=pid_measure;
+            }
             // 更新pid_ref进入下一个环
-            pid_ref = PIDCalculate(&motor_controller->angle_PID, pid_measure, pid_ref);
+            if (motor_setting->angle_feedback_source == OTHER_FEED)
+            {pid_ref = DMPIDCalculate(&motor_controller->angle_PID, pid_measure, pid_ref);}
+            else
+            {pid_ref = PIDCalculate(&motor_controller->angle_PID, pid_measure, pid_ref);}
+            
+            if(i==measure_motor_id)
+            {measure_data.measure_angle_out_value=pid_ref;}
+
+            if(i==yaw1_motor_id)
+            { yaw1_aim_speed=pid_ref;}
         }
 
         // 计算速度环,(外层闭环为速度或位置)且(启用速度环)时会计算速度环
@@ -316,12 +354,26 @@ void DJIMotorControl()
             else // MOTOR_FEED
                 pid_measure = measure->speed_aps;
             // 更新pid_ref进入下一个环
+            if(i==measure_motor_id)
+            {
+                measure_data.measure_speed_aim_value=pid_ref;
+                measure_data.measure_speed_now_value=pid_measure;
+            }
+
             pid_ref = PIDCalculate(&motor_controller->speed_PID, pid_measure, pid_ref);
+
+            if(i==measure_motor_id)
+            {
+                measure_data.measure_speed_out_value=pid_ref;
+            }
+
+            measure_speed = pid_measure;
+            measure_ref = pid_ref;
         }
 
         // 计算电流环,目前只要启用了电流环就计算,不管外层闭环是什么,并且电流只有电机自身传感器的反馈
-        if (motor_setting->feedforward_flag & CURRENT_FEEDFORWARD)
-            pid_ref += *motor_controller->current_feedforward_ptr;
+        //if (motor_setting->feedforward_flag & CURRENT_FEEDFORWARD)
+        pid_ref += *motor_controller->current_feedforward_ptr;
         if (motor_setting->close_loop_type & CURRENT_LOOP)
         {
             pid_ref = PIDCalculate(&motor_controller->current_PID, measure->real_current, pid_ref);
@@ -332,6 +384,49 @@ void DJIMotorControl()
 
         // 获取最终输出
         set = (int16_t)pid_ref;
+
+        //对小yaw1电机进行软件保护
+        if(i==yaw1_motor_id)
+        {
+            if((motor->measure.angle_single_round>10 && motor->measure.angle_single_round<60) && set>0)
+            {
+                //err_feedback_yaw1_to_yaw2=0.1*yaw1_aim_speed;//传给yaw2的补偿
+                set=0;//补偿力，防止在临界位置一直抖动
+                pid_ref = 0;
+            }
+            else if((motor->measure.angle_single_round<290 && motor->measure.angle_single_round>240) && set<0)
+            {
+                //err_feedback_yaw1_to_yaw2=0.1*yaw1_aim_speed;//传给yaw2的补偿
+                set=0;//补偿力，防止在临界位置一直抖动
+                pid_ref = 0;
+            }
+            else
+            {err_feedback_yaw1_to_yaw2=0;}
+
+            // if(set >= 20000)
+            // {set=0;}
+        }
+
+        //对pitch电机进行软件保护
+        if(i==pitch_motor_id)
+        {
+            if(motor->measure.angle_single_round>265 && set>0)
+            {
+                set=0;//补偿力，防止在临界位置一直抖动
+            }
+            else if(motor->measure.angle_single_round<230  && set<0)
+            {
+                set=0;//补偿力，防止在临界位置一直抖动
+            }
+            else
+            {err_feedback_yaw1_to_yaw2=0;}
+
+            // if(set >= 20000)
+            // {set=0;}
+        }
+
+        if(i==measure_motor_id)
+        {measure_data.measure_final_out_value=pid_ref;}
 
         // 分组填入发送数据
         group = motor->sender_group;

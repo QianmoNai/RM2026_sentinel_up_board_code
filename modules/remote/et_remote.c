@@ -7,9 +7,9 @@
 #define REMOTE_FRAME_SIZE 25u // 遥控器接收的buffer大小
 
 // 检查接收值是否出错
-#define RC_CH_VALUE_MIN ((int16_t)352)
+#define RC_CH_VALUE_MIN ((int16_t)353)
 #define RC_CH_VALUE_OFFSET ((int16_t)1024)
-#define RC_CH_VALUE_MAX ((int16_t)1695)
+#define RC_CH_VALUE_MAX ((int16_t)1694)
 
 #define ET_CHANNEL(num) ((num) - 1)
 // #define ET_SWITCHSELECT(num) ((num > RC_CH_VALUE_OFFSET) ? RC_SW_DOWN : ((num < RC_CH_VALUE_OFFSET) ? RC_SW_UP : RC_SW_MID))
@@ -34,9 +34,9 @@ static inline void RectifyRCjoystick()
 
 static inline void DecodeRemote(const int16_t sbus_buf[8])
 {
-    rc_ctrl.rocker_l1 = sbus_buf[ET_CHANNEL(2)] - RC_CH_VALUE_OFFSET; // 升降舵(反)
+    rc_ctrl.rocker_l1 = sbus_buf[ET_CHANNEL(3)] - RC_CH_VALUE_OFFSET; // 升降舵(反)
     rc_ctrl.rocker_l_ = sbus_buf[ET_CHANNEL(4)] - RC_CH_VALUE_OFFSET; // 方向舵(反)
-    rc_ctrl.rocker_r1 = sbus_buf[ET_CHANNEL(3)] - RC_CH_VALUE_OFFSET; // 油门(反)
+    rc_ctrl.rocker_r1 = sbus_buf[ET_CHANNEL(2)] - RC_CH_VALUE_OFFSET; // 油门(反)
     rc_ctrl.rocker_r_ = sbus_buf[ET_CHANNEL(1)] - RC_CH_VALUE_OFFSET; // 副翼(反)
     RectifyRCjoystick();
 

@@ -114,10 +114,21 @@ typedef enum
 typedef enum
 {
     CHASSIS_ZERO_FORCE = 0,    // 电流零输入
-    CHASSIS_ROTATE,            // 小陀螺模式
+    CHASSIS_ROTATE_1,            // 小陀螺模式(低速)
+    CHASSIS_ROTATE_2,            // 小陀螺模式(中速)
+    CHASSIS_ROTATE_3,            // 小陀螺模式(高速)
+    CHASSIS_ROTATE_4,            // 小陀螺模式(变速)
     CHASSIS_NO_FOLLOW,         // 不跟随，允许全向平移
     CHASSIS_FOLLOW_GIMBAL_YAW, // 跟随模式，底盘叠加角度环控制
 } chassis_mode_e;
+
+// typedef enum
+// {
+//     CHASSIS_ZERO_FORCE = 0,    // 电流零输入
+//     CHASSIS_ROTATE,            // 小陀螺模式(低速)
+//     CHASSIS_NO_FOLLOW,         // 不跟随，允许全向平移
+//     CHASSIS_FOLLOW_GIMBAL_YAW, // 跟随模式，底盘叠加角度环控制
+// } chassis_mode_e;
 
 // 云台模式设置
 typedef enum
@@ -245,11 +256,17 @@ typedef struct
     // 后续增加底盘的真实速度
     // float real_vx;
     // float real_vy;
-    float real_wz;
+    float real_wz;              //底盘自旋速度
+    uint16_t rest_heat;           // 当前热量
+    float bullet_speed;         // 当前弹速
 
-    uint8_t rest_heat;           // 剩余枪口热量
-    Bullet_Speed_e bullet_speed; // 弹速限制
-    Enemy_Color_e enemy_color;   // 0 for blue, 1 for red
+    Detect_Color_e enemy_color;   // 0 for blue, 1 for red
+    int current_robot_quantity;      // 当前存活机器人数量 (1-3)
+    int blood_warn_state;            // 血量警告状态值 (0-100)
+    int game_process;                // 比赛进程状态 (4=比赛进行中)
+    float current_state_left_time;   // 当前阶段剩余时间（秒）
+    uint8_t is_success_ourpreempt;   // 我方占点成功标志 (0/1)
+    uint8_t is_success_enemypreempt; // 敌方占点成功标志 (0/1)
 
 } Chassis_Upload_Data_s;
 /* @todo : 对于平衡底盘,需要不同的反馈数据 */
