@@ -233,7 +233,7 @@ void DMMotorTask(void const *argument)
             if(setting->outer_loop_type==ANGLE_LOOP){//yaw2   加了反向
                 speed_ref=-DMPIDCalculate(&motor->angle_PID, angle_feedback, yaw1_motor_zero_position);
                 err_feedback_yaw2_to_yaw1=speed_ref;
-                speed_ref+=1.2*chassis_fetch_data.real_wz;
+                speed_ref+=1*chassis_fetch_data.real_wz;
                 chassis_fetch_data.real_wz=0;
                 speed_ref-=err_feedback_yaw1_to_yaw2;
                 err_feedback_yaw1_to_yaw2 = 0.0f;

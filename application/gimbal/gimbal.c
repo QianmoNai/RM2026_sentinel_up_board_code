@@ -86,7 +86,7 @@ void GimbalInit()
         },  
         .controller_param_init_config = {
             .angle_PID = {
-                .Kp = 15, // 10
+                .Kp = 18, // 10
                 .Ki = 8,
                 .Kd = 1,
                 .Improve = PID_Trapezoid_Intergral | PID_ChangingIntegrationRate | PID_Integral_Limit | PID_OutputFilter | PID_DerivativeFilter,
@@ -131,9 +131,9 @@ void GimbalInit()
         },  
         .controller_param_init_config = {
             .angle_PID = {
-                .Kp =0.17,//0.45
+                .Kp =0.8,//0.45
                 .Ki = 0.5,//0.5
-                .Kd = 0.001,//0.005
+                .Kd = 0.005,//0.005
                 .CoefA = 0.7,//0.7
                 .CoefB = 0.6,//0.6
                 .DeadBand = 0,//0
@@ -179,12 +179,12 @@ void GimbalInit()
        },
        .controller_param_init_config = {
            .angle_PID = {
-                .Kp = 0.18,           // 减小Kp从0.2到0.15
-                .Ki = 0.1,              // 保持或减小
-                .Kd = 0.006,      // 0.006
+                .Kp = 0.3,           // 减小Kp从0.2到0.15
+                .Ki = 0.0,              // 保持或减小
+                .Kd = 0.01,      // 0.006
                 .CoefA = 0.5,          // 0.5
                 .CoefB = 0.6,          // 0.6
-                .DeadBand = 4,     // 0.005
+                .DeadBand = 6,     // 4
                 .Output_LPF_RC = 0.01, // 0.01
                 .Improve = PID_Trapezoid_Intergral | PID_ChangingIntegrationRate | PID_Integral_Limit | PID_OutputFilter | PID_DerivativeFilter,
                 .IntegralLimit = 1, // 1
@@ -320,7 +320,7 @@ void GimbalTask()
         yaw1_aim_angle = reset_xrimu_data_range(gimbal_cmd_recv.yaw + begin_xrimu_yaw);
         pitch_aim_angle = reset_xrimu_data_range(gimbal_cmd_recv.pitch + begin_xrimu_pitch);
 
-        yaw1_speed_feedforward = -err_feedback_yaw2_to_yaw1*60;//大yaw2给小yaw1的前馈
+        yaw1_speed_feedforward = -err_feedback_yaw2_to_yaw1*55;//大yaw2给小yaw1的前馈
 
         DJIMotorSetRef(yaw1_motor, yaw1_aim_angle);
 

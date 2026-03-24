@@ -410,7 +410,7 @@ void DJIMotorControl()
         //对pitch电机进行软件保护
         if(i==pitch_motor_id)
         {
-            if(motor->measure.angle_single_round>265 && set>0)
+            if(motor->measure.angle_single_round>268 && set>0)
             {
                 set=0;//补偿力，防止在临界位置一直抖动
             }

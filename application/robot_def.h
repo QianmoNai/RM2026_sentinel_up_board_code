@@ -267,6 +267,7 @@ typedef struct
     float current_state_left_time;   // 当前阶段剩余时间（秒）
     uint8_t is_success_ourpreempt;   // 我方占点成功标志 (0/1)
     uint8_t is_success_enemypreempt; // 敌方占点成功标志 (0/1)
+    uint8_t self_position;           // 机器人位置 0:都不在 1:在家 2:在增益点
 
 } Chassis_Upload_Data_s;
 /* @todo : 对于平衡底盘,需要不同的反馈数据 */

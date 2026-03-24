@@ -141,6 +141,10 @@ uint8_t turn_tranlastion_flag=0;//0:不能反转 1:可以反转
 static uint16_t loader_error_cnt = 0;
 
 uint8_t LOAD_REVERSE_flag=0;
+
+uint8_t shoot_over_flag=0;
+
+float now_shoot_rate=0.0f;
 void ShootTask()
 {   
     // 从cmd获取控制数据
@@ -183,8 +187,8 @@ void ShootTask()
                 DJIMotorSetRef(friction_r, 50000);
                 break;
             }
-            DJIMotorSetRef(friction_l, 40000);
-            DJIMotorSetRef(friction_r, 40000);
+            DJIMotorSetRef(friction_l, 35000);
+            DJIMotorSetRef(friction_r, 35000);
         }
         else // 关闭摩擦轮/
         {
@@ -200,7 +204,7 @@ void ShootTask()
         if (hibernate_time + dead_time > DWT_GetTimeline_ms())
             return;
 
-        if (shoot_cmd_recv.rest_heat >= 250 || shoot_cmd_recv.bullet_speed == 0)
+        if (shoot_cmd_recv.rest_heat <= 220)
         {
             //堵转处理
             if ((loader->measure.real_current >= 2500)  && LOAD_REVERSE_flag)
@@ -244,8 +248,10 @@ void ShootTask()
                     break;
                 // 连发模式,对速度闭环,射频后续修改为可变,目前固定为1Hz
                 case LOAD_BURSTFIRE:
+                    now_shoot_rate = shoot_cmd_recv.shoot_rate - shoot_cmd_recv.rest_heat*0.1;
+                    if(now_shoot_rate<0){now_shoot_rate=0;}
                     DJIMotorOuterLoop(loader, SPEED_LOOP);
-                    DJIMotorSetRef(loader, shoot_cmd_recv.shoot_rate * (360.f * REDUCTION_RATIO_LOADER / NUM_PER_CIRCLE));
+                    DJIMotorSetRef(loader, now_shoot_rate * (360.f * REDUCTION_RATIO_LOADER / NUM_PER_CIRCLE));
                     // x颗/秒换算成速度: 已知一圈的载弹量,由此计算出1s需要转的角度,注意换算角速度(DJIMotor的速度单位是angle per second)
                     break;
                 // 拨盘反转,对速度闭环,后续增加卡弹检测(通过裁判系统剩余热量反馈和电机电流)
@@ -265,8 +271,7 @@ void ShootTask()
         }
         else
         {
-            DJIMotorOuterLoop(loader, SPEED_LOOP);
-            DJIMotorSetRef(loader, 0);
+           DJIMotorStop(loader);
         }
         // 反馈数据,目前暂时没有要设定的反馈数据,后续可能增加应用离线监测以及卡弹反馈
         PubPushMessage(shoot_pub, (void *)&shoot_feedback_data);
