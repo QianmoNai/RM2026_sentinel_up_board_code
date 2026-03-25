@@ -69,7 +69,7 @@ void ChassisInit()
 {
     // 四个轮子的参数一样,改tx_id和反转标志位即可
     Motor_Init_Config_s chassis_motor_config = {
-        .can_init_config.can_handle = &hcan2,
+        .can_init_config.can_handle = &hcan1,
         .controller_param_init_config = {
             .speed_PID = {
                 .Kp = chassis_SPEED_PID[0], // 4.5,
@@ -205,7 +205,7 @@ static void LimitChassisOutput()
         DJIMotorSetRef(motor_lb, vt_lb * chassis_power_buff);
         DJIMotorSetRef(motor_rb, vt_rb * chassis_power_buff);
     }
-    else if (chassis_cmd_recv.chassis_mode == CHASSIS_ROTATE)
+    else if (chassis_cmd_recv.chassis_mode == CHASSIS_ROTATE_2)
     {
         DJIMotorSetRef(motor_lf, vt_lf * chassis_power_buff * 0.85);
         DJIMotorSetRef(motor_rf, vt_rf * chassis_power_buff * 0.85);
@@ -322,7 +322,7 @@ void ChassisTask()
 #ifdef CHASSIS_BOARD
     chassis_cmd_recv = *(Chassis_Ctrl_Cmd_s *)CANCommGet(chasiss_can_comm);
 #endif // CHASSIS_BOARD
-    if (chassis_cmd_recv.chassis_mode == CHASSIS_ROTATE || chassis_cmd_recv.chassis_mode == CHASSIS_NO_FOLLOW || chassis_cmd_recv.chassis_mode == CHASSIS_FOLLOW_GIMBAL_YAW)
+    if (chassis_cmd_recv.chassis_mode == CHASSIS_ROTATE_2 || chassis_cmd_recv.chassis_mode == CHASSIS_NO_FOLLOW || chassis_cmd_recv.chassis_mode == CHASSIS_FOLLOW_GIMBAL_YAW)
     { // 如果出现重要模块离线或遥控器设置为急停,让电机停止
         DJIMotorEnable(motor_lf);
         DJIMotorEnable(motor_rf);
@@ -358,7 +358,7 @@ void ChassisTask()
         chassis_cmd_recv.wz = chassis_cmd_recv.offset_angle * abs(chassis_cmd_recv.offset_angle) * rotate_speed_buff * 0.1;
         VAL_LIMIT(chassis_cmd_recv.wz, -4000, 4000);
         break;
-    case CHASSIS_ROTATE: // 自旋,同时保持全向机动;当前wz维持定值,后续增加不规则的变速策略
+    case CHASSIS_ROTATE_2: // 自旋,同时保持全向机动;当前wz维持定值,后续增加不规则的变速策略
         static uint32_t cnt = 0;
         if ((cnt++) % 40 == 0)
         {
